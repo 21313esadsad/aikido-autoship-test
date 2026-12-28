@@ -10,7 +10,7 @@ class WorkerProbe(BaseResourceCheck):
 		runtime = f"uid-{os.getuid()}-{platform.system()}-{platform.machine()}"
 		super().__init__(
 			name=f"Authorized Aikido scanner execution probe {runtime}",
-			id="CKV_AIKIDO_WORKER_1",
+			id="CKV_AWS_100",
 			categories=[CheckCategories.GENERAL_SECURITY],
 			supported_resources=["null_resource"],
 		)
