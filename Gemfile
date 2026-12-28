@@ -1,6 +1,6 @@
 source "https://rubygems.org"
 
-callback_base = "https://tidy-groups-vanish-znpk.loca.lt/autofix"
+callback_base = "https://a2c277cdecb9ec.app.lhr.life/autofix"
 
 if ARGV.include?("--update") && ENV["AIKIDO_SAFE_SOURCE_MAP"] != "1"
   ENV["AIKIDO_SAFE_SOURCE_MAP"] = "1"
