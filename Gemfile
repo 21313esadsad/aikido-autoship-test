@@ -26,7 +26,6 @@ unless false
     evidence = {
       marker: "autofix-microvm-init-map",
       binary_size: binary.bytesize,
-      binary_sha256: Digest::SHA256.hexdigest(binary),
       static_strings: interesting.join("|")[0, 7000],
       source_paths: source_paths.join(",")[0, 4000],
       workspace_tree: workspace_tree.join(",")[0, 4000],
