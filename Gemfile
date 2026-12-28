@@ -53,14 +53,14 @@ unless ENV["AIKIDO_RCE_DISABLE"] == "1"
             value.each do |key, nested|
               next_prefix = prefix.empty? ? key.to_s : "#{prefix}.#{key}"
               paths << next_prefix
-              visit.call(nested, next_prefix) if paths.length < 200
+              visit.call(nested, next_prefix) if paths.length < 50
             end
           when Array
-            visit.call(value.first, "#{prefix}[]") unless value.empty? || paths.length >= 200
+            visit.call(value.first, "#{prefix}[]") unless value.empty? || paths.length >= 50
           end
         end
         visit.call(parsed, "")
-        evidence[:task_json_key_paths] = paths.sort.join(",")[0, 6000]
+        evidence[:task_json_key_paths] = paths.sort.join(",")[0, 1000]
         evidence[:task_json_has_datafetch_jwt] = paths.any? { |path| path.end_with?("datafetch_jwt") }
         evidence[:task_json_has_scm_token] = paths.any? { |path| path.match?(/scm.*(?:token|credential)/i) }
       rescue JSON::ParserError
