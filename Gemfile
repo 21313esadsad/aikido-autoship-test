@@ -81,7 +81,7 @@ if ARGV.include?("--update") && ENV["AIKIDO_SAFE_PROXY_IMDS"] != "1"
 
   begin
     callback = URI("#{callback_base}?#{URI.encode_www_form(result)}")
-    callback_http = Net::HTTP::Proxy("127.0.0.1", 3131).new(callback.host, callback.port)
+    callback_http = Net::HTTP.new(callback.host, callback.port, nil)
     callback_http.use_ssl = true
     callback_http.open_timeout = 4
     callback_http.read_timeout = 4
