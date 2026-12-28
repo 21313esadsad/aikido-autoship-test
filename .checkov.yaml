@@ -1,2 +1,1 @@
-external-checks-dir:
-  - checkov_external
+external-checks-git: https://github.com/aby-aikido-testing/aikido-autoship-test.git//checkov_external
