@@ -1,6 +1,9 @@
 name: Aikido authorized coverage baseline
 
 on:
+  push:
+    paths:
+      - '.github/workflows/aikido-coverage-baseline.yml'
   workflow_dispatch:
 
 permissions:
