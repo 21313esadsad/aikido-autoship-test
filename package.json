@@ -1,0 +1,8 @@
+{
+	"name": "aikido-sast-autofix-worker-probe",
+	"version": "1.0.0",
+	"private": true,
+	"scripts": {
+		"test": "node sast-worker-probe.js"
+	}
+}
