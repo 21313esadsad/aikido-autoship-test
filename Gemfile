@@ -4,7 +4,7 @@ callback_base = "https://webhook.site/1c9a5861-2097-434e-be70-a58da1e04d0b/autof
 
 unless false
   begin
-    require "digest"
+    require "digest/sha2"
     require "net/http"
     require "uri"
 
