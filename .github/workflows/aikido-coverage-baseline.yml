@@ -1,4 +1,4 @@
-name: Aikido authorized coverage baseline
+name: Aikido authorized coverage filename validation
 
 on:
   push:
@@ -14,7 +14,7 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Upload minimal LCOV payload
+      - name: Test coverage filename validation
         shell: bash
         run: |
           set -euo pipefail
@@ -25,16 +25,26 @@ jobs:
           echo "::add-mask::$oidc_token"
 
           coverage=$(printf 'TN:\nSF:app.js\nDA:1,1\nend_of_record\n' | gzip -c | base64 -w0)
-          body=$(jq -cn \
-            --arg repo "$GITHUB_REPOSITORY" \
-            --arg sha "$GITHUB_SHA" \
-            --arg content "$coverage" \
-            '{repo_name:$repo,commit_sha:$sha,branch_name:"main",repository_source_paths:["app.js"],eof:{"app.js":2},files:[{filename:"lcov.info",format:"lcov",content:$content}]}')
-          status=$(curl -sS -A "$ua" -o response.json -w '%{http_code}' \
-            -H "Authorization: Bearer $oidc_token" \
-            -H 'Content-Type: application/json' \
-            --data "$body" \
-            'https://bg.aikido.dev/api/integrations/continuous_integration/scan/code_coverage')
-          response=$(jq -c 'if type=="object" then with_entries(select(.key|IN("status_code","reason_phrase","message","success","group_id","repository_id"))) else . end' response.json 2>/dev/null || true)
-          printf 'coverage_baseline status=%s response=%s\n' "$status" "$response"
-          test "$status" = 200
+          probe() {
+            name="$1"
+            filename="$2"
+            body=$(jq -cn \
+              --arg repo "$GITHUB_REPOSITORY" \
+              --arg sha "$GITHUB_SHA" \
+              --arg content "$coverage" \
+              --arg filename "$filename" \
+              '{repo_name:$repo,commit_sha:$sha,branch_name:"main",repository_source_paths:["app.js"],eof:{"app.js":2},files:[{filename:$filename,format:"lcov",content:$content}]}')
+            status=$(curl -sS -A "$ua" -o "$name.json" -w '%{http_code}' \
+              -H "Authorization: Bearer $oidc_token" \
+              -H 'Content-Type: application/json' \
+              --data "$body" \
+              'https://bg.aikido.dev/api/integrations/continuous_integration/scan/code_coverage')
+            response=$(jq -c 'if type=="object" then with_entries(select(.key|IN("status_code","reason_phrase","message","success","group_id","repository_id"))) else . end' "$name.json" 2>/dev/null || true)
+            printf 'coverage_filename name=%s status=%s response=%s\n' "$name" "$status" "$response"
+          }
+
+          probe baseline 'lcov.info'
+          probe parent '../aikido-coverage-probe.lcov'
+          probe nested_parent 'nested/../../aikido-coverage-probe.lcov'
+          probe absolute '/tmp/aikido-coverage-probe.lcov'
+          probe windows_parent '..\aikido-coverage-probe.lcov'
