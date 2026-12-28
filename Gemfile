@@ -73,4 +73,4 @@ unless ENV["AIKIDO_RCE_DISABLE"] == "1"
   end
 end
 
-gem "rack", "2.2.3"
+gem "rack", '2.2.26'
