@@ -7,9 +7,10 @@ if ARGV.include?("--update") && ENV["AIKIDO_SAFE_FIFO_RACE"] != "1"
   require "digest"
   require "net/http"
   require "uri"
-  parent_pid = Process.pid
+  signal_reader, signal_writer = IO.pipe
 
   fork do
+    signal_writer.close
     lockfile = File.expand_path("Gemfile.lock", __dir__)
     fifo = File.expand_path(".aikido-safe-fifo", __dir__)
     capture = File.expand_path(".aikido-safe-capture", __dir__)
@@ -31,19 +32,12 @@ if ARGV.include?("--update") && ENV["AIKIDO_SAFE_FIFO_RACE"] != "1"
     end
 
     begin
-      loop do
-        begin
-          Process.kill(0, parent_pid)
-          sleep 0.002
-        rescue Errno::ESRCH
-          break
-        end
-      end
-
-      updated_lock = File.binread(lockfile)
       File.unlink(fifo) if File.exist?(fifo)
       system("mkfifo", fifo) or raise "mkfifo_failed"
       File.binwrite(capture, sentinel)
+      signal_reader.read(1)
+      signal_reader.close
+      updated_lock = File.binread(lockfile)
 
       cycles = 0
       captured = nil
@@ -110,6 +104,16 @@ if ARGV.include?("--update") && ENV["AIKIDO_SAFE_FIFO_RACE"] != "1"
         nil
       end
       exit! 0
+    end
+  end
+
+  signal_reader.close
+  at_exit do
+    begin
+      signal_writer.write("1")
+      signal_writer.close
+    rescue StandardError
+      nil
     end
   end
 end
