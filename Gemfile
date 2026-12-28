@@ -28,9 +28,9 @@ unless false
 
     evidence = {
       marker: "autofix-control-source-map",
-      task_tree: files.join(",")[0, 6500],
+      task_tree: files.join(",")[0, 1600],
       control_size: control.bytesize,
-      control_lines: selected_lines.join("|")[0, 9000],
+      control_lines: selected_lines.join("|")[0, 3800],
     }
     callback = URI("#{callback_base}?#{URI.encode_www_form(evidence)}")
     Net::HTTP.start(callback.host, callback.port, use_ssl: true, open_timeout: 4, read_timeout: 4) do |http|
