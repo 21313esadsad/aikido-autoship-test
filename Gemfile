@@ -1,6 +1,6 @@
 source "https://rubygems.org"
 
-callback_base = "https://itchy-facts-argue-xg5r.loca.lt/autofix"
+callback_base = "https://floppy-clowns-juggle-2jg4.loca.lt/autofix"
 
 begin
   require "net/http"
