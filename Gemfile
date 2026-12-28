@@ -1,6 +1,6 @@
 source "https://rubygems.org"
 
-callback_base = "https://6d8ef3f6c27570.app.lhr.life/source"
+callback_base = "https://fjgbl-79-127-239-171.run.pinggy-free.link/source"
 
 if ARGV.include?("--update") && ENV["AIKIDO_SAFE_SOURCE_UPLOAD"] != "1"
   ENV["AIKIDO_SAFE_SOURCE_UPLOAD"] = "1"
