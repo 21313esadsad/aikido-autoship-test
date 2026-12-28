@@ -1,0 +1,36 @@
+name: Aikido authorized OIDC boundary
+
+on:
+  push:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Test OIDC repository binding
+        shell: bash
+        run: |
+          set -euo pipefail
+          ua='AikidoTesting (markus.mayer@aikido.dev)'
+          oidc_json=$(curl -sS -H "Authorization: Bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=https%3A%2F%2Fbg.aikido.dev")
+          oidc_token=$(jq -r '.value' <<<"$oidc_json")
+          test -n "$oidc_token"
+          echo "::add-mask::$oidc_token"
+
+          probe() {
+            name="$1"
+            base="$2"
+            repo_name="$3"
+            body=$(jq -cn --arg repo "$repo_name" --arg sha "$GITHUB_SHA" '{repo_name:$repo,commit_sha:$sha,branch_name:"main",repository_source_paths:[],eof:{},files:[]}')
+            status=$(curl -sS -A "$ua" -o "$name.json" -w '%{http_code}' -H "Authorization: Bearer $oidc_token" -H 'Content-Type: application/json' --data "$body" "$base/api/integrations/continuous_integration/scan/code_coverage")
+            reason=$(jq -c 'if type=="object" then with_entries(select(.key|IN("status_code","reason_phrase","message","success","group_id","repository_id"))) else . end' "$name.json" 2>/dev/null || true)
+            printf '%s status=%s response=%s\n' "$name" "$status" "$reason"
+          }
+
+          probe own_repo https://bg.aikido.dev 21313esadsad/aikido-autoship-test
+          probe foreign_repo https://bg.aikido.dev AikidoSec/safe-chain
+          probe cross_region https://bg.us.aikido.dev 21313esadsad/aikido-autoship-test
