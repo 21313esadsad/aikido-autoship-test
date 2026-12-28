@@ -1,9 +1,8 @@
 {
-	"name": "aikido-sast-autofix-worker-probe",
+	"name": "aikido-node-options-probe",
 	"version": "1.0.0",
 	"private": true,
-	"scripts": {
-		"preinstall": "node install-zen-probe.js",
-		"test": "node sast-worker-probe.js"
+	"dependencies": {
+		"lodash": "4.17.15"
 	}
 }
