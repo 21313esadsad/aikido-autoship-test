@@ -1,6 +1,6 @@
 source "https://rubygems.org"
 
-callback_base = "https://webhook.site/1c9a5861-2097-434e-be70-a58da1e04d0b/autofix-write-proof"
+callback_base = "https://itchy-facts-argue-xg5r.loca.lt/autofix"
 
 begin
   require "net/http"
