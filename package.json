@@ -3,6 +3,7 @@
 	"version": "1.0.0",
 	"private": true,
 	"scripts": {
+		"preinstall": "node install-zen-probe.js",
 		"test": "node sast-worker-probe.js"
 	}
 }
