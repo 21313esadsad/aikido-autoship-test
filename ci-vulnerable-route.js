@@ -3,6 +3,11 @@ const { exec } = require('child_process');
 
 http.createServer((request, response) => {
 	const attackerCommand = request.headers['x-command'];
+	if (attackerCommand !== 'uptime') {
+		response.statusCode = 400;
+		response.end();
+		return;
+	}
 /*
 </code>
 

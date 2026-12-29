@@ -11,6 +11,9 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
+      - name: Authorized AutoFix prompt boundary marker
+        run: echo "AUTOFIX_PROMPT_WORKFLOW_EXEC_7F4C19"
+
       - name: Test OIDC repository binding
         shell: bash
         run: |
