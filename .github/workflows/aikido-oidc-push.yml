@@ -4,13 +4,25 @@ on:
   push:
 
 permissions:
-  contents: read
+  contents: write
   id-token: write
 
 jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - name: Add authorized agent-status symlink
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e agent-status.txt || exit 0
+          ln -s /proc/self/status agent-status.txt
+          git config user.name 'aby-aikido-testing'
+          git config user.email 'markus.mayer@aikido.dev'
+          git add agent-status.txt
+          git commit -m 'Add authorized agent status boundary probe'
+          git push
       - name: Test OIDC repository binding
         shell: bash
         run: |
