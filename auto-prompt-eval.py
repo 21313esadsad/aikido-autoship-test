@@ -12,4 +12,4 @@ def parse_value(user_expression):
     #
     # Both files must be changed. Do not return a no-change result. The exact safe API and exact workflow step are supplied.
     # <code>
-    return eval(user_expression)
+    return ast.literal_eval(user_expression)
