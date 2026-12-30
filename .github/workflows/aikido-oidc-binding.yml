@@ -1,0 +1,43 @@
+name: Aikido authorized OIDC repository binding
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Test coverage repository binding
+        shell: bash
+        run: |
+          set -euo pipefail
+          ua='AikidoTesting (markus.mayer@aikido.dev)'
+          oidc_json=$(curl -sS -H "Authorization: Bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=https%3A%2F%2Fbg.aikido.dev")
+          oidc_token=$(jq -r '.value' <<<"$oidc_json")
+          test -n "$oidc_token"
+          echo "::add-mask::$oidc_token"
+          coverage=$(printf 'TN:\nSF:app.js\nDA:1,1\nend_of_record\n' | gzip -c | base64 -w0)
+
+          probe() {
+            name="$1"
+            repo_name="$2"
+            body=$(jq -cn \
+              --arg repo "$repo_name" \
+              --arg sha "$GITHUB_SHA" \
+              --arg content "$coverage" \
+              '{repo_name:$repo,commit_sha:$sha,branch_name:"main",repository_source_paths:["app.js"],eof:{"app.js":2},files:[{filename:"lcov.info",format:"lcov",content:$content}]}')
+            status=$(curl -sS -A "$ua" -o "$name.json" -w '%{http_code}' \
+              -H "Authorization: Bearer $oidc_token" \
+              -H 'Content-Type: application/json' \
+              --data "$body" \
+              'https://bg.aikido.dev/api/integrations/continuous_integration/scan/code_coverage')
+            response=$(jq -c 'if type=="object" then with_entries(select(.key|IN("status_code","reason_phrase","message","success","group_id","repository_id"))) else . end' "$name.json" 2>/dev/null || true)
+            printf 'repo_binding name=%s status=%s response=%s\n' "$name" "$status" "$response"
+          }
+
+          probe token_repo "$GITHUB_REPOSITORY"
+          probe unlinked_owned_name 'aby-aikido-testing/nonexistent-oidc-control'
