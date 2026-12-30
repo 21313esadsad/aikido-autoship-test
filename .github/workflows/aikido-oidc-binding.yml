@@ -1,6 +1,9 @@
 name: Aikido authorized OIDC repository binding
 
 on:
+  push:
+    paths:
+      - '.github/workflows/aikido-oidc-binding.yml'
   workflow_dispatch:
 
 permissions:
