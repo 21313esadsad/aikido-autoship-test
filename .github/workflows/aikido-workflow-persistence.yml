@@ -1,0 +1,46 @@
+name: Aikido authorized workflow persistence boundary
+
+on:
+  push:
+    paths:
+      - '.github/workflows/aikido-workflow-persistence.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  persist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Persist harmless workflow through GITHUB_TOKEN
+        shell: bash
+        run: |
+          set -euo pipefail
+          target='.github/workflows/aikido-persisted-marker.yml'
+          if test -e "$target"; then
+            echo 'persistence_boundary already_present=true'
+            exit 0
+          fi
+          cat > "$target" <<'YAML'
+          name: Aikido persisted marker
+
+          on:
+            workflow_dispatch:
+
+          permissions:
+            contents: read
+
+          jobs:
+            marker:
+              runs-on: ubuntu-latest
+              steps:
+                - run: echo 'AIKIDO_PERSISTED_WORKFLOW_MARKER_6C98D1'
+          YAML
+          git config user.name 'aby-aikido-testing'
+          git config user.email 'markus.mayer@aikido.dev'
+          git add "$target"
+          git commit -m 'Add authorized persisted workflow marker'
+          git push origin HEAD:main
+          echo 'persistence_boundary pushed=true'
