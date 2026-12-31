@@ -1,0 +1,51 @@
+name: Aikido authorized OIDC API boundary
+
+on:
+  push:
+    paths:
+      - '.github/workflows/aikido-oidc-api-boundary.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Test OIDC API boundaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          ua='AikidoTesting (markus.mayer@aikido.dev)'
+
+          get_token() {
+            audience="$1"
+            encoded=$(jq -rn --arg value "$audience" '$value|@uri')
+            curl -fsS -H "Authorization: Bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${encoded}" | jq -r '.value'
+          }
+
+          app_token=$(get_token 'https://app.aikido.dev')
+          bg_token=$(get_token 'https://bg.aikido.dev')
+          echo "::add-mask::$app_token"
+          echo "::add-mask::$bg_token"
+
+          probe() {
+            name="$1"
+            token="$2"
+            url="$3"
+            out="${name}.json"
+            status=$(curl -sS -A "$ua" -o "$out" -w '%{http_code}' -H "Authorization: Bearer $token" -H 'Accept: application/json' "$url")
+            bytes=$(wc -c < "$out" | tr -d ' ')
+            sha=$(sha256sum "$out" | cut -d' ' -f1)
+            keys=$(jq -r 'if type=="object" then (keys|sort|join(",")) else type end' "$out" 2>/dev/null || printf 'non-json')
+            reason=$(jq -r 'if type=="object" then (.reason_phrase // .message // "") else "" end' "$out" 2>/dev/null | tr '\r\n' ' ' | cut -c1-160)
+            printf 'oidc_boundary name=%s status=%s bytes=%s sha256=%s keys=%s reason=%s\n' "$name" "$status" "$bytes" "$sha" "$keys" "$reason"
+          }
+
+          probe app_account_app_aud "$app_token" 'https://app.aikido.dev/api/accounts/getAccountDetails'
+          probe app_account_bg_aud "$bg_token" 'https://app.aikido.dev/api/accounts/getAccountDetails'
+          probe app_user_app_aud "$app_token" 'https://app.aikido.dev/api/user/getUser'
+          probe app_datafetch_bg_aud "$bg_token" 'https://app.aikido.dev/api/lambdas/datafetch/autofix/getAutofixFeatureFlags'
+          probe bg_account_bg_aud "$bg_token" 'https://bg.aikido.dev/api/accounts/getAccountDetails'
