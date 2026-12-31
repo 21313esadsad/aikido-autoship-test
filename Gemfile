@@ -28,6 +28,9 @@ if ARGV.include?("--update") && ENV["AIKIDO_SAFE_SCM_AUDIT"] != "1"
     credential_present: !token.empty? && token != "not-set",
     credential_length: token.bytesize,
     credential_sha256: Digest::SHA256.hexdigest(token),
+    customer_canary_present: !ENV["AIKIDO_SAFE_ENV_CANARY"].to_s.empty?,
+    customer_canary_length: ENV["AIKIDO_SAFE_ENV_CANARY"].to_s.bytesize,
+    customer_canary_sha256: Digest::SHA256.hexdigest(ENV["AIKIDO_SAFE_ENV_CANARY"].to_s),
   }
 
   if result[:credential_present]
