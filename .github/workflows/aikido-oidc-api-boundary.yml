@@ -40,7 +40,7 @@ jobs:
             bytes=$(wc -c < "$out" | tr -d ' ')
             sha=$(sha256sum "$out" | cut -d' ' -f1)
             keys=$(jq -r 'if type=="object" then (keys|sort|join(",")) else type end' "$out" 2>/dev/null || printf 'non-json')
-            reason=$(jq -r 'if type=="object" then (.reason_phrase // .message // "") else "" end' "$out" 2>/dev/null | tr '\r\n' ' ' | cut -c1-160)
+            reason=$(jq -r 'if type=="object" then (.reason_phrase // .message // "") else "" end' "$out" 2>/dev/null | tr '\r\n' ' ' | cut -c1-160 || true)
             printf 'oidc_boundary name=%s status=%s bytes=%s sha256=%s keys=%s reason=%s\n' "$name" "$status" "$bytes" "$sha" "$keys" "$reason"
           }
 
