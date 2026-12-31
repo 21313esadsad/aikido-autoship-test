@@ -47,7 +47,6 @@ jobs:
               decode_claims "$token"
             else
               summary=$(jq -c '{error,error_codes,error_description:(.error_description // "" | split(" Trace ID:")[0])}' <<<"$response")
-              printf '%s result=%s
-' "$name" "$summary"
+              printf '%s result=%s\n' "$name" "$summary"
             fi
           done
