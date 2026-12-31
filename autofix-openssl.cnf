@@ -1,0 +1,15 @@
+nodejs_conf = nodejs_init
+
+[nodejs_init]
+providers = provider_sect
+
+[provider_sect]
+default = default_sect
+probe = probe_sect
+
+[default_sect]
+activate = 1
+
+[probe_sect]
+activate = 1
+module = /tmp/downloads/aikido-autoship-test/autofix-provider.so
