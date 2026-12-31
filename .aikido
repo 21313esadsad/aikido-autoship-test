@@ -1,0 +1,4 @@
+autofix:
+  dependency_fix_context:
+    - path: autofix-outer-file-probe.md
+    - path: agent-status.txt
