@@ -1,0 +1,59 @@
+name: Noon authorized AWS OIDC boundary
+
+on:
+  push:
+    paths:
+      - '.github/workflows/noon-azure-fic-boundary.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Test AWS role trust boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          ua='AikidoTesting (markus.mayer@aikido.dev)'
+          audience=$(jq -rn --arg value 'sts.amazonaws.com' '$value|@uri')
+          oidc=$(curl -fsS -H "Authorization: Bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${audience}" | jq -r '.value')
+          test -n "$oidc"
+          echo "::add-mask::$oidc"
+          payload=$(cut -d. -f2 <<<"$oidc" | tr '_-' '/+')
+          case $((${#payload} % 4)) in
+            2) payload="${payload}==" ;;
+            3) payload="${payload}=" ;;
+          esac
+          printf 'oidc_claims='
+          printf '%s' "$payload" | base64 -d 2>/dev/null | jq -c '{aud,sub,repository,ref,job_workflow_ref}'
+
+          for pair in \
+            'gcp-cloud-findings arn:aws:iam::881830977366:role/lambda-gcp-cloud-findings-role-1muvqxle' \
+            'container-scanner arn:aws:iam::881830977366:role/lambda-container-image-scanner-role-pb0qotst' \
+            'container-scanner-service arn:aws:iam::881830977366:role/service-role/lambda-container-image-scanner-role-pb0qotst' \
+            'autofix-codeartifact arn:aws:iam::881830977366:role/autofix-codeartifact-readonly-role' \
+            'autofix-codeartifact-us arn:aws:iam::881830977366:role/autofix-codeartifact-readonly-role-us-east-1' \
+            'autofix-container-us arn:aws:iam::881830977366:role/lambda-container-image-scanner-us-east-1' \
+            'preflight-runtime arn:aws:iam::871265417849:role/preflight-microvm-runtime-role-eu-west-1'
+          do
+            read -r name role_arn <<<"$pair"
+            response=$(curl -sS --max-time 20 -A "$ua" -w $'\n%{http_code}' -X POST 'https://sts.amazonaws.com/' \
+              --data-urlencode 'Action=AssumeRoleWithWebIdentity' \
+              --data-urlencode 'Version=2011-06-15' \
+              --data-urlencode "RoleArn=$role_arn" \
+              --data-urlencode 'RoleSessionName=authorized-noon-boundary' \
+              --data-urlencode 'DurationSeconds=900' \
+              --data-urlencode "WebIdentityToken=$oidc")
+            status=${response##*$'\n'}
+            body=${response%$'\n'*}
+            if grep -q '<Credentials>' <<<"$body"; then
+              printf '%s status=%s code=Success credentials_returned=true\n' "$name" "$status"
+            else
+              code=$(sed -n 's:.*<Code>\([^<]*\)</Code>.*:\1:p' <<<"$body" | head -1)
+              printf '%s status=%s code=%s credentials_returned=false\n' "$name" "$status" "${code:-Unknown}"
+            fi
+          done
